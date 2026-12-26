@@ -223,6 +223,31 @@ export default memo(function RodneyGadgets() {
 					{appsRodando} rodando · {apps.length - appsRodando} desligados · {dados.total_processos} processos
 					no total · atualizado às {dados.atualizado} (tempo real, ~2s) · clique num cabeçalho p/ ordenar
 				</p>
+				{/* Gráfico: top aplicativos por memória (tempo real) */}
+				<div className="grid gap-1.5 my-3" aria-label="Gráfico de memória dos aplicativos">
+					{[...apps]
+						.filter((a) => a.rodando)
+						.sort((a, b) => b.memoria_mb - a.memoria_mb)
+						.slice(0, 10)
+						.map((a) => {
+							const max = Math.max(...apps.map((x) => x.memoria_mb), 1)
+							return (
+								<div key={a.identificador} className="grid items-center gap-2 text-xs" style={{ gridTemplateColumns: "170px 1fr 130px" }}>
+									<div className="truncate text-right text-muted-foreground" title={a.nome}>{a.nome}</div>
+									<div className="h-4 rounded bg-muted overflow-hidden">
+										<div
+											className="h-full rounded bg-green-500 transition-all duration-500"
+											style={{ width: `${Math.max((a.memoria_mb / max) * 100, 1)}%` }}
+										/>
+									</div>
+									<div className="whitespace-nowrap">
+										<b>{a.memoria_mb} MB</b> <span className="text-muted-foreground">· CPU {a.cpu}%</span>
+									</div>
+								</div>
+							)
+						})}
+					<div className="text-xs text-muted-foreground text-right">memória dos 10 maiores aplicativos rodando</div>
+				</div>
 				<input
 					className="w-full rounded-md border bg-background px-3 py-2 my-2"
 					placeholder="Filtrar aplicativo, ex.: revoa, hermes, beszel, traefik…"
