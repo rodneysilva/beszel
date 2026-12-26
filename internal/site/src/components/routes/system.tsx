@@ -27,6 +27,7 @@ import { LoadAverageChart } from "./system/charts/load-average-chart"
 import { ContainerIcon, CpuIcon, HardDriveIcon, NetworkIcon, PackageIcon, TerminalSquareIcon } from "lucide-react"
 import { GpuIcon } from "../ui/icons"
 import ContainersTable from "../containers-table/containers-table"
+import RodneyGadgets from "./system/gadgets" // Rodney fork patch
 
 const SEMVER_0_14_0 = parseSemVer("0.14.0")
 const SEMVER_0_15_0 = parseSemVer("0.15.0")
@@ -332,6 +333,9 @@ export default memo(function SystemDetail({ id }: { id: string }) {
 			/>
 
 			{displayMode === "tabs" ? tabbedLayout() : defaultLayout()}
+
+			{/* Rodney fork patch: gadgets centralizados em tempo real */}
+			<RodneyGadgets />
 		</div>
 	)
 })
