@@ -53,10 +53,55 @@ type Dados = {
 
 const POLL_MS = 2000
 
+type Ordenacao = { campo: string; direcao: 1 | -1 }
+
+function ordenar<T>(itens: T[], ord: Ordenacao | null): T[] {
+	if (!ord) return itens
+	const valor = (item: T) => (item as Record<string, unknown>)[ord.campo]
+	return [...itens].sort((a, b) => {
+		const va = valor(a)
+		const vb = valor(b)
+		if (typeof va === "number" && typeof vb === "number") return (va - vb) * ord.direcao
+		if (typeof va === "boolean" && typeof vb === "boolean")
+			return (Number(va) - Number(vb)) * ord.direcao
+		return String(va ?? "").localeCompare(String(vb ?? ""), "pt-BR", { numeric: true }) * ord.direcao
+	})
+}
+
+function ThOrdenavel({
+	campo,
+	rotulo,
+	ord,
+	setOrd,
+}: {
+	campo: string
+	rotulo: string
+	ord: Ordenacao | null
+	setOrd: (o: Ordenacao) => void
+}) {
+	const ativo = ord?.campo === campo
+	return (
+		<th className="p-2 font-medium whitespace-nowrap">
+			<button
+				type="button"
+				className="hover:text-foreground cursor-pointer"
+				title={`Ordenar por ${rotulo}`}
+				onClick={() =>
+					setOrd({ campo, direcao: ativo && ord.direcao === 1 ? -1 : 1 })
+				}
+			>
+				{rotulo} {ativo ? (ord.direcao === 1 ? "↑" : "↓") : "↕"}
+			</button>
+		</th>
+	)
+}
+
 export default memo(function RodneyGadgets() {
 	const [dados, setDados] = useState<Dados | null>(null)
 	const [filtroApps, setFiltroApps] = useState("")
 	const [filtroProcs, setFiltroProcs] = useState("")
+	const [ordApps, setOrdApps] = useState<Ordenacao | null>(null)
+	const [ordProcs, setOrdProcs] = useState<Ordenacao | null>(null)
 
 	useEffect(() => {
 		let vivo = true
@@ -94,11 +139,13 @@ export default memo(function RodneyGadgets() {
 	const totalHosts = sites.reduce((n, s) => n + (s.hostnames?.length ?? 1), 0)
 	const respondendo = sites.filter((s) => (s.http >= 200 && s.http < 400) || s.http === 401).length
 	const appsRodando = apps.filter((a) => a.rodando).length
-	const appsFiltrados = apps.filter((a) =>
-		JSON.stringify(a).toLowerCase().includes(filtroApps.toLowerCase())
+	const appsFiltrados = ordenar(
+		apps.filter((a) => JSON.stringify(a).toLowerCase().includes(filtroApps.toLowerCase())),
+		ordApps
 	)
-	const procsFiltrados = procs.filter((p) =>
-		JSON.stringify(p).toLowerCase().includes(filtroProcs.toLowerCase())
+	const procsFiltrados = ordenar(
+		procs.filter((p) => JSON.stringify(p).toLowerCase().includes(filtroProcs.toLowerCase())),
+		ordProcs
 	)
 
 	return (
@@ -174,7 +221,7 @@ export default memo(function RodneyGadgets() {
 				<h2 className="text-lg font-semibold">🚀 Aplicativos principais da VPS — todos</h2>
 				<p className="text-xs text-muted-foreground mb-2">
 					{appsRodando} rodando · {apps.length - appsRodando} desligados · {dados.total_processos} processos
-					no total · atualizado às {dados.atualizado} (tempo real, ~2s)
+					no total · atualizado às {dados.atualizado} (tempo real, ~2s) · clique num cabeçalho p/ ordenar
 				</p>
 				<input
 					className="w-full rounded-md border bg-background px-3 py-2 my-2"
@@ -182,49 +229,64 @@ export default memo(function RodneyGadgets() {
 					value={filtroApps}
 					onChange={(e) => setFiltroApps(e.target.value)}
 				/>
-				<div className="grid gap-3.5" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(230px,1fr))" }}>
-					{appsFiltrados.map((a) => (
-						<div
-							key={a.identificador}
-							className="rounded-xl border bg-card p-4"
-							style={a.rodando ? undefined : { opacity: 0.55 }}
-						>
-							<div className="text-sm">
-								{a.rodando ? (
-									<span className="text-green-400">● rodando</span>
-								) : (
-									<span className="text-red-400">○ desligado</span>
-								)}{" "}
-								<span className="text-muted-foreground">· {a.tipo}</span>
-							</div>
-							<div className="text-[17px] font-bold">
-								{a.link ? (
-									<a className="text-teal-500 hover:underline" href={a.link} target="_blank" rel="noopener noreferrer">
-										{a.nome}
-									</a>
-								) : (
-									a.nome
-								)}
-							</div>
-							<div className="text-xs text-muted-foreground min-h-[30px]">{a.descricao}</div>
-							<div className="text-sm">
-								CPU <b>{a.cpu}%</b> · Memória <b>{a.memoria_mb} MB</b>
-								{a.processos ? ` · ${a.processos} processo(s)` : ""}
-							</div>
-							<div className="h-2 rounded-full bg-muted overflow-hidden my-2">
-								<div
-									className="h-full rounded-full bg-green-500"
-									style={{ width: `${Math.min(a.memoria_mb / 12, 100)}%` }}
-								/>
-							</div>
-							<div className="text-xs">
-								<span className="text-muted-foreground">Exibe para fora:</span> {a.exposicao}
-							</div>
-							<div className="text-xs text-muted-foreground mt-1">
-								{a.identificador} · {a.status}
-							</div>
-						</div>
-					))}
+				<div className="overflow-x-auto">
+					<table className="w-full text-sm">
+						<thead>
+							<tr className="text-left text-muted-foreground border-b">
+								<ThOrdenavel campo="rodando" rotulo="Estado" ord={ordApps} setOrd={setOrdApps} />
+								<ThOrdenavel campo="nome" rotulo="Aplicativo" ord={ordApps} setOrd={setOrdApps} />
+								<ThOrdenavel campo="tipo" rotulo="Tipo" ord={ordApps} setOrd={setOrdApps} />
+								<ThOrdenavel campo="cpu" rotulo="CPU %" ord={ordApps} setOrd={setOrdApps} />
+								<ThOrdenavel campo="memoria_mb" rotulo="Memória" ord={ordApps} setOrd={setOrdApps} />
+								<ThOrdenavel campo="processos" rotulo="Processos" ord={ordApps} setOrd={setOrdApps} />
+								<ThOrdenavel campo="exposicao" rotulo="Exibe para fora" ord={ordApps} setOrd={setOrdApps} />
+								<ThOrdenavel campo="identificador" rotulo="Identificador" ord={ordApps} setOrd={setOrdApps} />
+							</tr>
+						</thead>
+						<tbody>
+							{appsFiltrados.map((a) => (
+								<tr
+									key={a.identificador}
+									className="border-b border-border/50 align-top"
+									style={a.rodando ? undefined : { opacity: 0.55 }}
+								>
+									<td className="p-2 whitespace-nowrap">
+										{a.rodando ? (
+											<span className="text-green-400">● rodando</span>
+										) : (
+											<span className="text-red-400">○ desligado</span>
+										)}
+									</td>
+									<td className="p-2">
+										<b>
+											{a.link ? (
+												<a className="text-teal-500 hover:underline" href={a.link} target="_blank" rel="noopener noreferrer">
+													{a.nome}
+												</a>
+											) : (
+												a.nome
+											)}
+										</b>
+										<div className="text-xs text-muted-foreground">{a.descricao}</div>
+									</td>
+									<td className="p-2 whitespace-nowrap">{a.tipo}</td>
+									<td className="p-2">{a.cpu}%</td>
+									<td className="p-2 whitespace-nowrap">
+										{a.memoria_mb} MB
+										<div className="h-1.5 w-20 rounded-full bg-muted overflow-hidden mt-1">
+											<div className="h-full rounded-full bg-green-500" style={{ width: `${Math.min(a.memoria_mb / 12, 100)}%` }} />
+										</div>
+									</td>
+									<td className="p-2">{a.processos || "—"}</td>
+									<td className="p-2 text-xs">{a.exposicao}</td>
+									<td className="p-2 text-xs text-muted-foreground">
+										{a.identificador}
+										<div>{a.status}</div>
+									</td>
+								</tr>
+							))}
+						</tbody>
+					</table>
 				</div>
 			</section>
 
@@ -232,7 +294,7 @@ export default memo(function RodneyGadgets() {
 				<h2 className="text-lg font-semibold">⚙️ Processos do servidor</h2>
 				<p className="text-xs text-muted-foreground mb-2">
 					Top {procs.length} por CPU, dentro e fora dos contêineres · {dados.total_processos} processos no
-					total
+					total · clique num cabeçalho p/ ordenar
 				</p>
 				<input
 					className="w-full rounded-md border bg-background px-3 py-2 my-2"
@@ -244,13 +306,13 @@ export default memo(function RodneyGadgets() {
 					<table className="w-full text-sm">
 						<thead>
 							<tr className="text-left text-muted-foreground border-b">
-								<th className="p-2 font-medium">Processo</th>
-								<th className="p-2 font-medium">PID</th>
-								<th className="p-2 font-medium">CPU %</th>
-								<th className="p-2 font-medium">Memória</th>
-								<th className="p-2 font-medium">Tempo</th>
-								<th className="p-2 font-medium">Usuário</th>
-								<th className="p-2 font-medium">Comando</th>
+								<ThOrdenavel campo="nome" rotulo="Processo" ord={ordProcs} setOrd={setOrdProcs} />
+								<ThOrdenavel campo="pid" rotulo="PID" ord={ordProcs} setOrd={setOrdProcs} />
+								<ThOrdenavel campo="cpu" rotulo="CPU %" ord={ordProcs} setOrd={setOrdProcs} />
+								<ThOrdenavel campo="memoria_mb" rotulo="Memória" ord={ordProcs} setOrd={setOrdProcs} />
+								<ThOrdenavel campo="tempo" rotulo="Tempo" ord={ordProcs} setOrd={setOrdProcs} />
+								<ThOrdenavel campo="usuario" rotulo="Usuário" ord={ordProcs} setOrd={setOrdProcs} />
+								<ThOrdenavel campo="comando" rotulo="Comando" ord={ordProcs} setOrd={setOrdProcs} />
 							</tr>
 						</thead>
 						<tbody>
